@@ -167,3 +167,6 @@ td.nm { color: var(--muted); }
   th.nm, td.nm { display: none; }
   .nm2 { display: block; margin-left: 27px; font: 11px var(--font-body); color: var(--muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+
+.inline-msg { margin: 2px 0 0; font-size: 13px; color: var(--up); }
+.inline-msg.err { color: var(--down); }

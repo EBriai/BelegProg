@@ -166,7 +166,15 @@
     setSync({ off: "Alleen op dit apparaat", locked: "Vergrendeld", on: "Gesynchroniseerd", error: "Niet gesynchroniseerd" }[mode] || "", mode === "error");
   }
 
-  function msg(text, err = false) { const m = $("#msg"); m.textContent = text; m.classList.toggle("err", err); }
+  // near: toon de melding ook direct onder dit element (knoppen onderaan de pagina)
+  function msg(text, err = false, near = null) {
+    const m = $("#msg"); m.textContent = text; m.classList.toggle("err", err);
+    if (!near) return;
+    const host = near.closest(".row") || near;
+    let n = host.nextElementSibling;
+    if (!n?.classList.contains("inline-msg")) { n = document.createElement("p"); n.className = "inline-msg"; n.setAttribute("role", "status"); host.after(n); }
+    n.textContent = text; n.classList.toggle("err", err);
+  }
 
   // ---------- lijst ----------
   const byTicker = (a, b) => a.ticker.localeCompare(b.ticker);
@@ -602,21 +610,23 @@
   }
   $("#provider").onchange = (e) => {
     storage.saveSettings({ ...storage.getSettings(), provider: e.target.value });
-    prices.reset(); renderSettings(); msg("Koersbron gewijzigd."); renderList(); drawChart();
+    prices.reset(); renderSettings(); msg("Koersbron gewijzigd.", false, $("#provider")); renderList(); drawChart();
   };
   $("#export").onclick = async () => {
     const txt = JSON.stringify(storage.exportAll());
     $("#transfer").value = txt;
-    try { await navigator.clipboard.writeText(txt); msg("Je lijst is gekopieerd. Plak hem op je andere apparaat bij Importeren."); }
-    catch { $("#transfer").select(); msg("Kopieer de geselecteerde tekst en plak die op je andere apparaat."); }
+    try { await navigator.clipboard.writeText(txt); msg("Je lijst is gekopieerd. Plak hem op je andere apparaat bij Importeren.", false, $("#export")); }
+    catch { $("#transfer").select(); msg("Kopieer de geselecteerde tekst en plak die op je andere apparaat.", false, $("#export")); }
   };
   $("#import").onclick = async () => {
+    const btn = $("#import"); btn.disabled = true; msg("Importeren…", false, btn);
     try {
       storage.importAll(JSON.parse($("#transfer").value));
       const imported = storage.getStocks();
       await commit(() => imported);
-      renderSettings(); renderList(); drawChart(); msg(`${state.stocks.length} aandelen geïmporteerd.`);
-    } catch (e) { msg(`Importeren mislukt: ${e.message}`, true); }
+      renderSettings(); renderList(); drawChart(); msg(`${state.stocks.length} aandelen geïmporteerd.`, false, btn);
+    } catch (e) { msg(`Importeren mislukt: ${e.message}`, true, btn); }
+    finally { btn.disabled = false; }
   };
 
   $("#unlock-box").onsubmit = async (e) => {
@@ -628,23 +638,27 @@
   };
   $("#setup-btn").onclick = async () => {
     const t = $("#setup-token").value.trim(), pw = $("#setup-pw").value;
-    if (!t) { msg("Plak eerst het GitHub-token.", true); return; }
-    const btn = $("#setup-btn"); btn.disabled = true; msg("Centrale lijst aanmaken…");
+    const btn = $("#setup-btn");
+    if (!t) { msg("Plak eerst het GitHub-token.", true, btn); return; }
+    btn.disabled = true; msg("Centrale lijst aanmaken…", false, btn);
     try {
       await sync.setup(t, pw, state.stocks);
       $("#setup-token").value = ""; $("#setup-pw").value = "";
-      showSyncState("on"); msg("Klaar. GitHub haalt nu de koersen op (ongeveer een minuut). Op je telefoon vul je straks alleen dit wachtwoord in.");
+      showSyncState("on"); msg("Klaar. GitHub haalt nu de koersen op (ongeveer een minuut). Op je telefoon vul je straks alleen dit wachtwoord in.", false, $("#token-btn"));
       renderList(); drawChart(); waitForPrices();
-    } catch (err) { msg(err.message, true); }
+    } catch (err) { msg(err.message, true, btn); }
     finally { btn.disabled = false; }
   };
   $("#token-btn").onclick = async () => {
-    const t = $("#new-token").value.trim(); if (!t) { msg("Plak eerst het nieuwe token.", true); return; }
-    try { await sync.replaceToken(t); $("#new-token").value = ""; showSyncState("on"); msg("Token vervangen."); }
-    catch (err) { msg(err.message, true); }
+    const btn = $("#token-btn"), t = $("#new-token").value.trim();
+    if (!t) { msg("Plak eerst het nieuwe token.", true, btn); return; }
+    btn.disabled = true; btn.textContent = "Bezig…"; msg("Nieuw token controleren en opslaan…", false, btn);
+    try { await sync.replaceToken(t); $("#new-token").value = ""; showSyncState("on"); msg("Token vervangen ✓. Je andere apparaten nemen het vanzelf over.", false, btn); }
+    catch (err) { msg(`Vervangen mislukt: ${err.message}`, true, btn); }
+    finally { btn.disabled = false; btn.textContent = "Vervangen"; }
   };
   $("#setup-hint").onclick = () => { $("#settings").open = true; $("#sync-setup").scrollIntoView({ behavior: "smooth", block: "start" }); };
-  $("#forget-btn").onclick = () => { sync.forget(); showSyncState("locked"); msg("Dit apparaat is vergrendeld. Je lijst blijft centraal bewaard."); };
+  $("#forget-btn").onclick = () => { sync.forget(); showSyncState("locked"); msg("Dit apparaat is vergrendeld. Je lijst blijft centraal bewaard."); $("#unlock-box").scrollIntoView({ behavior: "smooth", block: "center" }); };
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pullCentral(true); });
 
   // ---------- start ----------
