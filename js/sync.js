@@ -69,7 +69,12 @@ Beleg.sync = (() => {
     return txt ? JSON.parse(txt) : null;
   }
   async function readFile(token) {
-    const f = await gh(`/repos/${repo()}/contents/${PATH}?ref=${BRANCH}`, { allow404: true, token });
+    const path = `/repos/${repo()}/contents/${PATH}?ref=${BRANCH}`;
+    // De repository is openbaar: lukt het niet met het (verlopen) token, lees dan zonder.
+    // Zo krijgt een ander apparaat met een oud token toch het nieuwe token uit de kluis.
+    let f;
+    try { f = await gh(path, { allow404: true, token }); }
+    catch (e) { if (!e.tokenProblem) throw e; f = await gh(path, { allow404: true, token: "" }); }
     exists = !!f;
     if (!f) return null;
     lastSha = f.sha;
