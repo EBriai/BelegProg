@@ -68,8 +68,8 @@ Beleg.sync = (() => {
     const txt = await r.text();   // sommige antwoorden (secret zetten) zijn leeg
     return txt ? JSON.parse(txt) : null;
   }
-  async function readFile() {
-    const f = await gh(`/repos/${repo()}/contents/${PATH}?ref=${BRANCH}`, { allow404: true });
+  async function readFile(token) {
+    const f = await gh(`/repos/${repo()}/contents/${PATH}?ref=${BRANCH}`, { allow404: true, token });
     exists = !!f;
     if (!f) return null;
     lastSha = f.sha;
@@ -172,9 +172,9 @@ Beleg.sync = (() => {
     ls.set(PW_KEY, pw);
   }
 
-  async function pull() {
+  async function pull(token) {
     if (!vault) return null;
-    const file = await readFile();
+    const file = await readFile(token);
     if (!file) return vault.stocks;
     vault = await decrypt(file, password);
     return vault.stocks || [];
@@ -199,8 +199,10 @@ Beleg.sync = (() => {
 
   async function replaceToken(token) {
     if (!vault) throw new Error("Ontgrendel eerst de lijst.");
-    await pull();
-    const next = { ...vault, token: token.trim() };
+    // lees met het NIEUWE token: het oude is meestal verlopen (GitHub geeft dan 401)
+    const fresh = token.trim();
+    await pull(fresh);
+    const next = { ...vault, token: fresh };
     await writeFile(await encrypt(next, password), next.token);
     vault = next;
   }
